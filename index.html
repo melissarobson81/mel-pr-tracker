@@ -525,6 +525,20 @@
   .plan-weight{ font-family: var(--disp); font-size: 26px; line-height: 1.1; }
   .plan-weight span{ font-family: var(--mono); font-size: 12px; color: var(--ink-dim); margin-left: 3px; }
   .plan-raw{ font-family: var(--mono); font-size: 12px; font-style: normal; color: var(--ink-faint); margin-left: 6px; }
+  .plan-summary{ margin-top: 16px; }
+  .plan-summary-title{
+    font-family: var(--disp); font-size: 22px; text-transform: uppercase; margin: 0 0 4px;
+  }
+  .plan-summary-note{ font-size: 12px; color: var(--ink-faint); margin: 0 0 12px; line-height: 1.4; }
+  .plan-sum-grid{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .plan-sum-item{
+    display:flex; align-items:center; gap: 8px;
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+  }
+  .plan-sum-swatch{ width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(33,31,27,0.3); flex-shrink:0; }
+  .plan-sum-kg{ font-family: var(--mono); font-size: 12px; color: var(--ink-dim); }
+  .plan-sum-count{ font-family: var(--mono); font-weight: 700; font-size: 14px; margin-left: auto; }
+  .plan-sum-foot{ font-family: var(--mono); font-size: 12px; color: var(--ink-dim); margin: 12px 0 0; }
   .plan-bar{ flex-shrink: 1; max-width: 58%; }
   .plan-bar svg{ width: 100%; height: auto; display:block; }
 
@@ -797,6 +811,7 @@
       <p class="plan-hint" id="planHint" style="display:none;"></p>
     </div>
     <div id="planRows"></div>
+    <div class="card plan-summary" id="planSummary" style="display:none;"></div>
   </div>
 </div>
 
@@ -1952,15 +1967,52 @@ function updatePlanResults(){
       : "Nothing logged for this lift yet. Tick Override and enter a weight to work from.";
     planHint.style.display = "block";
   }
+  const loads = [];
   plan.rows.slice(0, plan.rounds).forEach((row, i) => {
     const el = document.getElementById(`planRes-${i}`);
     if(!el) return;
     const lo = parseFloat(row.lo), hi = parseFloat(row.hi);
     if(!base || isNaN(lo) || lo <= 0){ el.innerHTML = ""; return; }
     let html = planResultBlock(base, lo, `plan${i}a`);
-    if(!isNaN(hi) && hi > 0 && hi !== lo) html += planResultBlock(base, hi, `plan${i}b`);
+    loads.push(base * lo / 100);
+    if(!isNaN(hi) && hi > 0 && hi !== lo){
+      html += planResultBlock(base, hi, `plan${i}b`);
+      loads.push(base * hi / 100);
+    }
     el.innerHTML = html;
   });
+  renderPlanSummary(loads);
+}
+
+/* Plates to have ready: you strip and reload between rounds, so you need the
+   largest number of each plate size that any one load uses (both sides). */
+function renderPlanSummary(loads){
+  const box = document.getElementById("planSummary");
+  if(!loads.length){ box.style.display = "none"; box.innerHTML = ""; return; }
+  const maxPerSide = {};
+  let heaviest = 0;
+  loads.forEach(raw => {
+    const { total, stack } = computeLoadable(raw);
+    heaviest = Math.max(heaviest, total);
+    const counts = {};
+    stack.forEach(p => { counts[p.kg] = (counts[p.kg] || 0) + 1; });
+    for(const kg of Object.keys(counts)){
+      maxPerSide[kg] = Math.max(maxPerSide[kg] || 0, counts[kg]);
+    }
+  });
+  const items = PLATE_DEFS.filter(p => maxPerSide[p.kg]).map(p => `
+    <div class="plan-sum-item">
+      <span class="plan-sum-swatch" style="background:${p.color};"></span>
+      <span class="plan-sum-kg">${p.kg}kg</span>
+      <span class="plan-sum-count">× ${maxPerSide[p.kg] * 2}</span>
+    </div>`).join("");
+  const totalPlates = Object.values(maxPerSide).reduce((a, n) => a + n * 2, 0);
+  box.innerHTML = `
+    <p class="plan-summary-title">Plates to have ready</p>
+    <p class="plan-summary-note">Most of each size any one round needs, counting both sides, since you reset between rounds.</p>
+    ${items ? `<div class="plan-sum-grid">${items}</div>` : `<p class="plan-sum-foot" style="margin:0;">Bar only, no plates needed.</p>`}
+    <p class="plan-sum-foot">${items ? `${totalPlates} plates · ` : ""}Heaviest: ${fmtKg(heaviest)}kg</p>`;
+  box.style.display = "block";
 }
 
 function renderPlanRows(){
