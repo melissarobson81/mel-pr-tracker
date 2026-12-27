@@ -449,6 +449,85 @@
   .hist-action:active{ color: var(--ink); }
   .hist-action.delete:active{ color: var(--danger); }
 
+  /* Plan session screen */
+  .plan-open{ margin-top: 8px; padding: 5px 12px; font-size: 11.5px; }
+  .screen{
+    position: fixed; inset: 0;
+    background: var(--bg);
+    z-index: 45;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: none;
+  }
+  .screen.open{ display: block; }
+  body.screen-open{ overflow: hidden; }
+  .screen-inner{
+    max-width: 560px;
+    margin: 0 auto;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+  .screen-top{ display:flex; justify-content: space-between; margin-bottom: 18px; }
+  .screen-title{
+    font-family: var(--disp);
+    font-weight: 400;
+    font-size: 38px;
+    text-transform: uppercase;
+    margin: 4px 0 16px;
+    line-height: 1;
+  }
+  .plan-line{ display:flex; align-items:center; gap: 12px; flex-wrap: wrap; }
+  .plan-line + .plan-line{ margin-top: 12px; }
+  .plan-label{
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    min-width: 56px;
+  }
+  .plan-base{ font-family: var(--disp); font-size: 28px; line-height: 1; }
+  .plan-base.dim{ color: var(--ink-faint); text-decoration: line-through; }
+  .plan-check{
+    margin-left: auto;
+    display:flex; align-items:center; gap: 8px;
+    font-size: 13px; color: var(--ink-dim); cursor: pointer;
+  }
+  .plan-check input{ width: 20px; height: 20px; accent-color: var(--rust); }
+  .plan-num{
+    width: 64px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 9px 6px;
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .plan-num:focus{ outline: 2px solid var(--rust-bright); outline-offset: 1px; }
+  .plan-override{
+    display:none; align-items:center; gap: 6px; margin-left: auto;
+    font-family: var(--mono); color: var(--ink-dim);
+  }
+  .plan-override.show{ display:flex; }
+  .plan-override .plan-num{ width: 84px; }
+  .plan-hint{ font-size: 13px; color: var(--ink-dim); margin: 12px 2px 0; }
+  .plan-row{ margin-top: 10px; padding: 14px 14px 10px; }
+  .plan-row-top{ display:flex; align-items:center; gap: 6px; flex-wrap: wrap; }
+  .plan-row .plan-num{ width: 52px; padding: 8px 4px; }
+  .plan-idx{ font-family: var(--mono); color: var(--ink-faint); font-size: 13px; width: 20px; }
+  .plan-txt{ font-family: var(--mono); font-size: 12.5px; color: var(--ink-dim); }
+  .plan-result:not(:empty){ margin-top: 10px; border-top: 1px solid var(--line); }
+  .plan-res{ display:flex; align-items:center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+  .plan-res + .plan-res{ border-top: 1px dashed var(--line); }
+  .plan-pct{ font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); }
+  .plan-weight{ font-family: var(--disp); font-size: 26px; line-height: 1.1; }
+  .plan-weight span{ font-family: var(--mono); font-size: 12px; color: var(--ink-dim); margin-left: 3px; }
+  .plan-raw{ font-family: var(--mono); font-size: 12px; font-style: normal; color: var(--ink-faint); margin-left: 6px; }
+  .plan-bar{ flex-shrink: 1; max-width: 58%; }
+  .plan-bar svg{ width: 100%; height: auto; display:block; }
+
   /* FAB */
   .fab{
     position: fixed;
@@ -691,6 +770,33 @@
         <button type="submit" class="btn btn-save" id="saveBtn">Save PR</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="screen" id="planScreen">
+  <div class="screen-inner">
+    <div class="screen-top">
+      <button type="button" class="btn-mini" id="planBack">‹ Back</button>
+      <button type="button" class="btn-mini" id="planReset">Reset</button>
+    </div>
+    <p class="eyebrow">Plan session</p>
+    <h2 class="screen-title" id="planTitle">Lift</h2>
+    <div class="card">
+      <div class="plan-line">
+        <span class="plan-label" id="planBaseLabel">1RM</span>
+        <span class="plan-base" id="planBase">—</span>
+        <label class="plan-check"><input type="checkbox" id="planOverrideCb"> Override</label>
+      </div>
+      <div class="plan-line">
+        <span class="plan-label">Rounds</span>
+        <input type="number" class="plan-num" id="planRounds" min="1" max="20" inputmode="numeric" aria-label="Number of rounds">
+        <span class="plan-override" id="planOverrideWrap">
+          <input type="number" class="plan-num" id="planOverrideKg" inputmode="decimal" step="any" placeholder="kg" aria-label="Override max in kg"> kg
+        </span>
+      </div>
+      <p class="plan-hint" id="planHint" style="display:none;"></p>
+    </div>
+    <div id="planRows"></div>
   </div>
 </div>
 
@@ -1289,6 +1395,7 @@ function render(){
         <div class="card-top">
           <div>
             <p class="lift-name">${liftName}</p>
+            <button type="button" class="btn-mini plan-open" data-lift="${liftName}" data-action="plan">Plan session</button>
           </div>
           <div class="max-block">${maxHtml}</div>
         </div>
@@ -1359,6 +1466,9 @@ function render(){
       wrap.innerHTML = `<p class="pct-bar-label">${total}<span style="font-family:var(--mono);font-size:13px;color:var(--ink-dim);margin-left:4px;">kg</span></p>${svg}`;
       wrap.classList.add("open");
     });
+  });
+  container.querySelectorAll('[data-action="plan"]').forEach(btn=>{
+    btn.addEventListener("click", () => openPlan(btn.dataset.lift));
   });
   container.querySelectorAll('.hist-action.edit').forEach(btn=>{
     btn.addEventListener("click", () => {
@@ -1754,6 +1864,188 @@ document.getElementById("reverseAddPrBtn").addEventListener("click", () => {
 
 buildReverseSteppers();
 renderReverse();
+
+/* ---------- Plan session (percentage work) ----------
+   One row per round: reps + a percentage (optionally a range like 75-80%).
+   Weights come from the lift's current max, or an override weight, and are
+   rounded to what the plates can actually build. The last plan for each lift
+   is remembered on this device (separately from the PR data). */
+const PLANS_KEY = "pb-tracker:plans";
+const planScreen = document.getElementById("planScreen");
+const planTitle = document.getElementById("planTitle");
+const planBaseEl = document.getElementById("planBase");
+const planBaseLabel = document.getElementById("planBaseLabel");
+const planOverrideCb = document.getElementById("planOverrideCb");
+const planOverrideWrap = document.getElementById("planOverrideWrap");
+const planOverrideKg = document.getElementById("planOverrideKg");
+const planRoundsInput = document.getElementById("planRounds");
+const planRowsEl = document.getElementById("planRows");
+const planHint = document.getElementById("planHint");
+let plan = null;
+
+const fmtKg = n => String(+Number(n).toFixed(2));
+function blankPlanRow(){ return { reps: "", lo: "", hi: "" }; }
+function defaultPlan(lift){
+  return { lift, rounds: 6, override: false, overrideKg: "", rows: Array.from({ length: 6 }, blankPlanRow) };
+}
+function loadPlanFor(lift){
+  try{
+    const all = JSON.parse(localStorage.getItem(PLANS_KEY) || "{}");
+    const saved = all[lift];
+    if(saved && Array.isArray(saved.rows)){
+      return { lift, rounds: saved.rounds || 6, override: !!saved.override, overrideKg: saved.overrideKg || "", rows: saved.rows };
+    }
+  }catch(e){ /* fall through to a fresh plan */ }
+  return defaultPlan(lift);
+}
+function savePlan(){
+  try{
+    const all = JSON.parse(localStorage.getItem(PLANS_KEY) || "{}");
+    all[plan.lift] = plan;
+    localStorage.setItem(PLANS_KEY, JSON.stringify(all));
+  }catch(e){ /* ignore */ }
+}
+function ensurePlanRows(n){
+  while(plan.rows.length < n) plan.rows.push(blankPlanRow());
+}
+
+function planBaseKg(){
+  if(plan.override){
+    const v = parseFloat(plan.overrideKg);
+    return (!isNaN(v) && v > 0) ? v : null;
+  }
+  const cur = getCurrent(plan.lift);
+  return cur ? cur.value : null;
+}
+
+function refreshPlanBase(){
+  const cur = getCurrent(plan.lift);
+  planBaseEl.textContent = cur ? `${cur.value} kg` : "—";
+  planBaseEl.classList.toggle("dim", plan.override);
+  planBaseLabel.textContent = (cur && !cur.isPR) ? "Best" : "1RM";
+}
+
+function planResultBlock(base, pct, uid){
+  const raw = base * pct / 100;
+  const { svg, total } = renderHalfBar(raw, uid);
+  // keep plate scale consistent between rows: width follows the diagram's own size
+  const vb = /viewBox="0 0 ([\d.]+)/.exec(svg);
+  const w = vb ? Math.round(parseFloat(vb[1]) * 1.5) : 120;
+  const rawTxt = Math.abs(raw - total) > 0.005 ? `<em class="plan-raw">(${fmtKg(raw)})</em>` : "";
+  return `
+    <div class="plan-res">
+      <div class="plan-info">
+        <div class="plan-pct">${fmtKg(pct)}%</div>
+        <div class="plan-weight">${fmtKg(total)}<span>kg</span>${rawTxt}</div>
+      </div>
+      <div class="plan-bar" style="width:${w}px;">${svg}</div>
+    </div>`;
+}
+
+function updatePlanResults(){
+  const base = planBaseKg();
+  if(base){
+    planHint.style.display = "none";
+  } else {
+    planHint.textContent = plan.override
+      ? "Enter the weight you want to work from."
+      : "Nothing logged for this lift yet. Tick Override and enter a weight to work from.";
+    planHint.style.display = "block";
+  }
+  plan.rows.slice(0, plan.rounds).forEach((row, i) => {
+    const el = document.getElementById(`planRes-${i}`);
+    if(!el) return;
+    const lo = parseFloat(row.lo), hi = parseFloat(row.hi);
+    if(!base || isNaN(lo) || lo <= 0){ el.innerHTML = ""; return; }
+    let html = planResultBlock(base, lo, `plan${i}a`);
+    if(!isNaN(hi) && hi > 0 && hi !== lo) html += planResultBlock(base, hi, `plan${i}b`);
+    el.innerHTML = html;
+  });
+}
+
+function renderPlanRows(){
+  ensurePlanRows(plan.rounds);
+  planRowsEl.innerHTML = plan.rows.slice(0, plan.rounds).map((row, i) => `
+    <div class="card plan-row">
+      <div class="plan-row-top">
+        <span class="plan-idx">${i + 1}.</span>
+        <input type="number" class="plan-num" inputmode="numeric" min="1" data-i="${i}" data-f="reps" value="${row.reps}" placeholder="reps" aria-label="Reps, round ${i + 1}">
+        <span class="plan-txt">reps @</span>
+        <input type="number" class="plan-num" inputmode="decimal" step="any" data-i="${i}" data-f="lo" value="${row.lo}" placeholder="%" aria-label="Percentage, round ${i + 1}">
+        <span class="plan-txt">–</span>
+        <input type="number" class="plan-num" inputmode="decimal" step="any" data-i="${i}" data-f="hi" value="${row.hi}" placeholder="opt." aria-label="Upper percentage (optional), round ${i + 1}">
+        <span class="plan-txt">%</span>
+      </div>
+      <div class="plan-result" id="planRes-${i}"></div>
+    </div>`).join("");
+  updatePlanResults();
+}
+
+function applyPlanToUI(){
+  planTitle.textContent = plan.lift;
+  planRoundsInput.value = plan.rounds;
+  planOverrideCb.checked = plan.override;
+  planOverrideKg.value = plan.overrideKg;
+  planOverrideWrap.classList.toggle("show", plan.override);
+  refreshPlanBase();
+  renderPlanRows();
+}
+
+function openPlan(lift){
+  plan = loadPlanFor(lift);
+  applyPlanToUI();
+  planScreen.classList.add("open");
+  document.body.classList.add("screen-open");
+  planScreen.scrollTop = 0;
+}
+
+function closePlan(){
+  planScreen.classList.remove("open");
+  document.body.classList.remove("screen-open");
+}
+
+document.getElementById("planBack").addEventListener("click", closePlan);
+
+document.getElementById("planReset").addEventListener("click", () => {
+  if(!window.confirm("Clear this plan?")) return;
+  plan = defaultPlan(plan.lift);
+  savePlan();
+  applyPlanToUI();
+});
+
+planOverrideCb.addEventListener("change", () => {
+  plan.override = planOverrideCb.checked;
+  planOverrideWrap.classList.toggle("show", plan.override);
+  if(plan.override) planOverrideKg.focus();
+  savePlan();
+  refreshPlanBase();
+  updatePlanResults();
+});
+
+planOverrideKg.addEventListener("input", () => {
+  plan.overrideKg = planOverrideKg.value;
+  savePlan();
+  updatePlanResults();
+});
+
+planRoundsInput.addEventListener("input", () => {
+  const n = parseInt(planRoundsInput.value, 10);
+  if(isNaN(n) || n < 1 || n > 20) return;
+  plan.rounds = n;
+  savePlan();
+  renderPlanRows(); // rows beyond n stay stored, so changing the number never loses entries
+});
+planRoundsInput.addEventListener("change", () => {
+  planRoundsInput.value = plan.rounds; // snap back if left blank/invalid
+});
+
+planRowsEl.addEventListener("input", (e) => {
+  const t = e.target;
+  if(!t.dataset || t.dataset.i === undefined) return;
+  plan.rows[Number(t.dataset.i)][t.dataset.f] = t.value;
+  savePlan();
+  updatePlanResults();
+});
 
 /* ---------- init ---------- */
 (async function init(){
