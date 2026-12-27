@@ -803,7 +803,7 @@
       </div>
       <div class="plan-line">
         <span class="plan-label">Rounds</span>
-        <input type="number" class="plan-num" id="planRounds" min="1" max="20" inputmode="numeric" aria-label="Number of rounds">
+        <input type="number" class="plan-num" id="planRounds" min="1" max="20" inputmode="numeric" placeholder="e.g. 6" aria-label="Number of rounds">
         <span class="plan-override" id="planOverrideWrap">
           <input type="number" class="plan-num" id="planOverrideKg" inputmode="decimal" step="any" placeholder="kg" aria-label="Override max in kg"> kg
         </span>
@@ -1901,14 +1901,14 @@ let plan = null;
 const fmtKg = n => String(+Number(n).toFixed(2));
 function blankPlanRow(){ return { reps: "", lo: "", hi: "" }; }
 function defaultPlan(lift){
-  return { lift, rounds: 6, override: false, overrideKg: "", rows: Array.from({ length: 6 }, blankPlanRow) };
+  return { lift, rounds: 0, override: false, overrideKg: "", rows: [] };
 }
 function loadPlanFor(lift){
   try{
     const all = JSON.parse(localStorage.getItem(PLANS_KEY) || "{}");
     const saved = all[lift];
     if(saved && Array.isArray(saved.rows)){
-      return { lift, rounds: saved.rounds || 6, override: !!saved.override, overrideKg: saved.overrideKg || "", rows: saved.rows };
+      return { lift, rounds: saved.rounds || 0, override: !!saved.override, overrideKg: saved.overrideKg || "", rows: saved.rows };
     }
   }catch(e){ /* fall through to a fresh plan */ }
   return defaultPlan(lift);
@@ -2035,7 +2035,7 @@ function renderPlanRows(){
 
 function applyPlanToUI(){
   planTitle.textContent = plan.lift;
-  planRoundsInput.value = plan.rounds;
+  planRoundsInput.value = plan.rounds || "";
   planOverrideCb.checked = plan.override;
   planOverrideKg.value = plan.overrideKg;
   planOverrideWrap.classList.toggle("show", plan.override);
@@ -2081,14 +2081,15 @@ planOverrideKg.addEventListener("input", () => {
 });
 
 planRoundsInput.addEventListener("input", () => {
+  const blank = planRoundsInput.value.trim() === "";
   const n = parseInt(planRoundsInput.value, 10);
-  if(isNaN(n) || n < 1 || n > 20) return;
-  plan.rounds = n;
+  if(!blank && (isNaN(n) || n < 1 || n > 20)) return;
+  plan.rounds = blank ? 0 : n;
   savePlan();
   renderPlanRows(); // rows beyond n stay stored, so changing the number never loses entries
 });
 planRoundsInput.addEventListener("change", () => {
-  planRoundsInput.value = plan.rounds; // snap back if left blank/invalid
+  planRoundsInput.value = plan.rounds || ""; // snap back if left invalid
 });
 
 planRowsEl.addEventListener("input", (e) => {
